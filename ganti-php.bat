@@ -9,23 +9,26 @@ set "PHP_PARENT_DIR=D:\laragon\bin\php"
 
 :: --- Bagian 1: Membersihkan PATH dari entri PHP lama ---
 set "CLEANED_PATH="
-rem Ambil PATH pengguna saat ini dari registry untuk keandalan.
-for /f "tokens=2,*" %%a in ('reg query "HKCU\Environment" /v Path 2^>nul') do set "CURRENT_USER_PATH=%%b"
+rem ==================================================================================
+rem == BAGIAN YANG DIPERBAIKI ==
+rem Ambil PATH yang sedang aktif (gabungan System + User) untuk memastikan tidak ada path yang hilang.
+set "CURRENT_PATH=%PATH%"
+rem ==================================================================================
 
-if defined CURRENT_USER_PATH (
-    rem Ganti ; dengan spasi agar bisa di-loop dengan for.
-    set "TEMP_PATH=%CURRENT_USER_PATH:;= %"
-    
-    rem Loop setiap item di PATH dan buang yang berasal dari PHP_PARENT_DIR.
-    for %%p in (%TEMP_PATH%) do (
-        set "item=%%p"
-        echo "!item!" | findstr /b /i /c:"%PHP_PARENT_DIR%" >nul
-        if !errorlevel! equ 1 (
-            if defined CLEANED_PATH (
-                set "CLEANED_PATH=!CLEANED_PATH!;%%~p"
-            ) else (
-                set "CLEANED_PATH=%%~p"
-            )
+rem Ganti ; dengan spasi agar bisa di-loop dengan for.
+set "TEMP_PATH=%CURRENT_PATH:;= %"
+
+rem Loop setiap item di PATH dan buang yang berasal dari PHP_PARENT_DIR.
+for %%p in (%TEMP_PATH%) do (
+    set "item=%%p"
+    rem Periksa apakah item path saat ini berada di dalam folder PHP parent.
+    echo "!item!" | findstr /b /i /c:"%PHP_PARENT_DIR%" >nul
+    if !errorlevel! equ 1 (
+        rem Jika tidak, maka kita simpan path ini.
+        if defined CLEANED_PATH (
+            set "CLEANED_PATH=!CLEANED_PATH!;%%~p"
+        ) else (
+            set "CLEANED_PATH=%%~p"
         )
     )
 )
@@ -46,10 +49,8 @@ for /d %%d in ("%PHP_PARENT_DIR%\*") do (
     set "php_path_!count!=%%~fd"
     set "php_name_!count!=%%~nxd"
 
-    rem =================================================================
-    rem == INI ADALAH BARIS YANG DIPERBAIKI ==
+    rem Tampilkan nama folder sebagai pilihan menu.
     call echo   !count!. %%php_name_!count!%%
-    rem =================================================================
 )
 
 if %count%==0 (
